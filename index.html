@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FitSync">
+<title>FitSync — Apple & Suunto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --apple-red: #FF3B30;
+    --apple-green: #34C759;
+    --apple-blue: #007AFF;
+    --apple-orange: #FF9500;
+    --suunto-cyan: #00D4FF;
+    --suunto-teal: #00B4D8;
+    --bg-primary: #0A0A0F;
+    --bg-card: rgba(255,255,255,0.06);
+    --bg-card-hover: rgba(255,255,255,0.09);
+    --text-primary: #F5F5F7;
+    --text-secondary: rgba(245,245,247,0.55);
+    --text-dim: rgba(245,245,247,0.3);
+    --border: rgba(255,255,255,0.08);
+    --safe-top: env(safe-area-inset-top, 44px);
+    --safe-bottom: env(safe-area-inset-bottom, 34px);
+    --radius-lg: 24px;
+    --radius-md: 16px;
+    --radius-sm: 12px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Syne', -apple-system, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 20% 10%, rgba(0,212,255,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 50% at 80% 80%, rgba(255,59,48,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 60% at 50% 50%, rgba(52,199,89,0.04) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  #app {
+    position: relative;
+    z-index: 1;
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  .status-bar {
+    padding: calc(var(--safe-top) + 4px) 20px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+  }
+  .app-header {
+    padding: 16px 20px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .app-title {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .app-title span {
+    background: linear-gradient(135deg, var(--suunto-cyan), var(--apple-green));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .date-badge {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.05em;
+    backdrop-filter: blur(20px);
+  }
+  .tab-bar {
+    margin: 20px 20px 0;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    padding: 4px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    backdrop-filter: blur(20px);
+  }
+  .tab-btn {
+    background: none;
+    border: none;
+    border-radius: 26px;
+    padding: 10px 4px;
+    color: var(--text-dim);
+    font-family: 'Syne', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .tab-btn .tab-icon {
+    font-size: 18px;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .tab-btn.active {
+    background: rgba(255,255,255,0.1);
+    color: var(--text-primary);
+  }
+  .tab-btn.active .tab-icon { transform: scale(1.15); }
+  .content {
+    flex: 1;
+    padding: 20px 20px calc(var(--safe-bottom) + 20px);
+    overflow-y: auto;
+    scroll-behavior: smooth;
+  }
+  .tab-content { display: none; animation: fadeUp 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+  .tab-content.active { display: block; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    margin-bottom: 14px;
+    backdrop-filter: blur(20px);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+  .card:active { transform: scale(0.98); background: var(--bg-card-hover); }
+  .card-accent {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .card-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .source-badge {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .badge-apple { background: rgba(255,59,48,0.15); color: var(--apple-red); }
+  .badge-suunto { background: rgba(0,212,255,0.15); color: var(--suunto-cyan); }
+  .badge-combined { background: rgba(52,199,89,0.15); color: var(--apple-green); }
+  .rings-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 10px 0;
+    gap: 30px;
+  }
+  .ring-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .ring-svg-wrap {
+    position: relative;
+    width: 80px;
+    height: 80px;
+  }
+  .ring-svg-wrap svg {
+    transform: rotate(-90deg);
+    width: 80px;
+    height: 80px;
+  }
+  .ring-bg { fill: none; opacity: 0.15; }
+  .ring-progress { fill: none; stroke-linecap: round; transition: stroke-dashoffset 1.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .ring-center-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+  }
+  .ring-pct {
+    font-size: 16px;
+    font-weight: 800;
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1;
+  }
+  .ring-name {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+  .ring-detail { text-align: center; }
+  .ring-val {
+    font-size: 14px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    display: block;
+  }
+  .ring-unit { font-size: 9px; color: var(--text-dim); letter-spacing: 0.06em; }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat-cell {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    backdrop-filter: blur(20px);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s ease;
+  }
+  .stat-cell:active { transform: scale(0.96); }
+  .stat-cell-glow {
+    position: absolute;
+    bottom: -20px; right: -20px;
+    width: 70px; height: 70px;
+    border-radius: 50%;
+    opacity: 0.12;
+    filter: blur(20px);
+  }
+  .stat-icon { font-size: 22px; margin-bottom: 8px; display: block; }
+  .stat-val {
+    font-size: 22px;
+    font-weight: 800;
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .stat-label { font-size: 10px; color: var(--text-dim); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 4px; }
+  .progress-item { margin-bottom: 16px; }
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .progress-label { font-size: 13px; font-weight: 700; }
+  .progress-vals { font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--text-secondary); }
+  .progress-track {
+    height: 6px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 10px;
+    transition: width 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 10px;
+    filter: blur(2px);
+  }
+  .calorie-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .calorie-row:last-child { border-bottom: none; }
+  .calorie-left { display: flex; align-items: center; gap: 12px; }
+  .calorie-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .calorie-name { font-size: 14px; font-weight: 600; }
+  .calorie-desc { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .calorie-val { font-size: 20px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+  .weekly-chart {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 6px;
+    height: 100px;
+    padding: 0 4px;
+    margin-bottom: 10px;
+  }
+  .day-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    justify-content: flex-end;
+  }
+  .day-bar-track {
+    width: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .day-bar-fill {
+    width: 100%;
+    border-radius: 6px;
+    transition: height 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+    min-height: 4px;
+  }
+  .day-label { font-size: 9px; font-weight: 700; color: var(--text-dim); letter-spacing: 0.06em; }
+  .day-label.today { color: var(--suunto-cyan); }
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    padding: 0 2px;
+  }
+  .section-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+  .activity-item {
+    display: flex;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+  .activity-item:last-child { border-bottom: none; }
+  .activity-icon-wrap {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .activity-info { flex: 1; }
+  .activity-name { font-size: 14px; font-weight: 700; }
+  .activity-meta { font-size: 11px; color: var(--text-dim); margin-top: 3px; }
+  .activity-stats { text-align: right; }
+  .activity-cal { font-size: 16px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+  .activity-dur { font-size: 10px; color: var(--text-dim); margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+  .big-metric { text-align: center; padding: 10px 0 20px; }
+  .big-val {
+    font-size: 64px;
+    font-weight: 800;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+  .big-unit { font-size: 18px; color: var(--text-secondary); font-weight: 600; }
+  .big-label { font-size: 12px; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 6px; font-weight: 700; }
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+  .hr-zones { display: flex; flex-direction: column; gap: 10px; }
+  .hr-zone { display: flex; align-items: center; gap: 12px; }
+  .hz-label { font-size: 11px; font-weight: 700; color: var(--text-secondary); width: 60px; flex-shrink: 0; }
+  .hz-bar-wrap { flex: 1; height: 8px; background: rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden; }
+  .hz-bar { height: 100%; border-radius: 10px; transition: width 1.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .hz-val { font-size: 11px; font-family: 'JetBrains Mono', monospace; color: var(--text-dim); width: 32px; text-align: right; flex-shrink: 0; }
+  .goal-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    margin-bottom: 12px;
+    backdrop-filter: blur(20px);
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    transition: transform 0.2s ease;
+  }
+  .goal-card:active { transform: scale(0.98); }
+  .goal-ring-mini { width: 60px; height: 60px; flex-shrink: 0; position: relative; }
+  .goal-info { flex: 1; }
+  .goal-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .goal-progress-text { font-size: 12px; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; }
+  .goal-streak { font-size: 10px; color: var(--apple-orange); font-weight: 700; letter-spacing: 0.06em; margin-top: 4px; }
+  .goal-edit-btn {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s;
+  }
+  .goal-edit-btn:active { background: rgba(255,255,255,0.12); }
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    display: flex;
+    align-items: flex-end;
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal-sheet {
+    width: 100%;
+    background: #1A1A2E;
+    border-radius: 28px 28px 0 0;
+    padding: 20px 24px calc(var(--safe-bottom) + 24px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-bottom: none;
+    transform: translateY(100%);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .modal-overlay.open .modal-sheet { transform: translateY(0); }
+  .modal-handle { width: 40px; height: 4px; background: rgba(255,255,255,0.15); border-radius: 10px; margin: 0 auto 20px; }
+  .modal-title { font-size: 20px; font-weight: 800; margin-bottom: 20px; }
+  .modal-input-group { margin-bottom: 16px; }
+  .modal-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--text-dim); text-transform: uppercase; margin-bottom: 8px; display: block; }
+  .modal-input {
+    width: 100%;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .modal-input:focus { border-color: var(--suunto-cyan); }
+  .modal-save {
+    width: 100%;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(135deg, var(--suunto-cyan), var(--apple-green));
+    border: none;
+    color: #000;
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: transform 0.2s ease, opacity 0.2s;
+  }
+  .modal-save:active { transform: scale(0.97); opacity: 0.9; }
+  ::-webkit-scrollbar { display: none; }
+  .live-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--apple-green);
+    display: inline-block;
+    margin-right: 4px;
+    animation: pulse-dot 2s infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+  .sync-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: rgba(0,212,255,0.06);
+    border: 1px solid rgba(0,212,255,0.15);
+    border-radius: var(--radius-md);
+    margin-bottom: 14px;
+  }
+  .sync-text { font-size: 12px; font-weight: 600; color: var(--suunto-cyan); }
+  .sync-time { font-size: 10px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="status-bar">
+    <span id="statusTime">09:41</span>
+    <span>●●●●◌ WiFi ▶</span>
+  </div>
+  <div class="app-header">
+    <div>
+      <div class="app-title"><span>FitSync</span></div>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:4px;font-weight:600;letter-spacing:0.06em;">APPLE × SUUNTO</div>
+    </div>
+    <div class="date-badge" id="headerDate">10 MAR 2026</div>
+  </div>
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('overview',this)">
+      <span class="tab-icon">◎</span><span>Genel</span>
+    </button>
+    <button class="tab-btn" onclick="switchTab('suunto',this)">
+      <span class="tab-icon">⌚</span><span>Suunto</span>
+    </button>
+    <button class="tab-btn" onclick="switchTab('weekly',this)">
+      <span class="tab-icon">⬚</span><span>Haftalık</span>
+    </button>
+    <button class="tab-btn" onclick="switchTab('goals',this)">
+      <span class="tab-icon">◈</span><span>Hedefler</span>
+    </button>
+  </div>
+  <div class="content">
+
+    <!-- GENEL -->
+    <div id="tab-overview" class="tab-content active">
+      <div class="sync-row">
+        <span class="sync-text"><span class="live-dot"></span>Cihazlar senkronize</span>
+        <span class="sync-time">Son: 14:32</span>
+      </div>
+      <div class="card">
+        <div class="card-accent" style="background:linear-gradient(90deg,var(--apple-red),var(--apple-orange),var(--apple-green))"></div>
+        <div class="card-label">Aktivite Halkaları <span class="source-badge badge-apple">APPLE FITNESS</span></div>
+        <div class="rings-container">
+          <div class="ring-wrapper">
+            <div class="ring-svg-wrap">
+              <svg viewBox="0 0 80 80">
+                <circle class="ring-bg" cx="40" cy="40" r="32" stroke="#FF3B30" stroke-width="8"/>
+                <circle class="ring-progress" id="ring-move" cx="40" cy="40" r="32" stroke="#FF3B30" stroke-width="8" stroke-dasharray="201" stroke-dashoffset="201"/>
+              </svg>
+              <div class="ring-center-text">
+                <span class="ring-pct" style="color:var(--apple-red)" id="pct-move">0%</span>
+              </div>
+            </div>
+            <div class="ring-detail">
+              <span class="ring-val" style="color:var(--apple-red)" id="val-move">0</span>
+              <span class="ring-unit">/ <span id="goal-move-disp">500</span> kcal</span>
+              <div class="ring-name">Hareket</div>
+            </div>
+          </div>
+          <div class="ring-wrapper">
+            <div class="ring-svg-wrap">
+              <svg viewBox="0 0 80 80">
+                <circle class="ring-bg" cx="40" cy="40" r="32" stroke="#34C759" stroke-width="8"/>
+                <circle class="ring-progress" id="ring-exercise" cx="40" cy="40" r="32" stroke="#34C759" stroke-width="8" stroke-dasharray="201" stroke-dashoffset="201"/>
+              </svg>
+              <div class="ring-center-text">
+                <span class="ring-pct" style="color:var(--apple-green)" id="pct-exercise">0%</span>
+              </div>
+            </div>
+            <div class="ring-detail">
+              <span class="ring-val" style="color:var(--apple-green)" id="val-exercise">0</span>
+              <span class="ring-unit">/ <span id="goal-exercise-disp">30</span> dk</span>
+              <div class="ring-name">Egzersiz</div>
+            </div>
+          </div>
+          <div class="ring-wrapper">
+            <div class="ring-svg-wrap">
+              <svg viewBox="0 0 80 80">
+                <circle class="ring-bg" cx="40" cy="40" r="32" stroke="#007AFF" stroke-width="8"/>
+                <circle class="ring-progress" id="ring-stand" cx="40" cy="40" r="32" stroke="#007AFF" stroke-width="8" stroke-dasharray="201" stroke-dashoffset="201"/>
+              </svg>
+              <div class="ring-center-text">
+                <span class="ring-pct" style="color:var(--apple-blue)" id="pct-stand">0%</span>
+              </div>
+            </div>
+            <div class="ring-detail">
+              <span class="ring-val" style="color:var(--apple-blue)" id="val-stand">0</span>
+              <span class="ring-unit">/ <span id="goal-stand-disp">12</span> saat</span>
+              <div class="ring-name">Ayakta</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-cell">
+          <div class="stat-cell-glow" style="background:var(--apple-orange)"></div>
+          <span class="stat-icon">🔥</span>
+          <div class="stat-val" style="color:var(--apple-orange)" id="stat-total-cal">0</div>
+          <div class="stat-label">Toplam Kalori</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-cell-glow" style="background:var(--suunto-cyan)"></div>
+          <span class="stat-icon">👟</span>
+          <div class="stat-val" style="color:var(--suunto-cyan)" id="stat-steps">0</div>
+          <div class="stat-label">Adım</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-cell-glow" style="background:var(--apple-red)"></div>
+          <span class="stat-icon">❤️</span>
+          <div class="stat-val" style="color:var(--apple-red)">68</div>
+          <div class="stat-label">Dinl. Nabız</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-cell-glow" style="background:var(--apple-green)"></div>
+          <span class="stat-icon">📍</span>
+          <div class="stat-val" style="color:var(--apple-green)">6.2</div>
+          <div class="stat-label">km Mesafe</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-accent" style="background:linear-gradient(90deg,var(--suunto-cyan),var(--suunto-teal))"></div>
+        <div class="card-label">Bugünkü Aktiviteler <span class="source-badge badge-suunto">SUUNTO</span></div>
+        <div class="activity-item">
+          <div class="activity-icon-wrap" style="background:rgba(255,59,48,0.12)">🏃</div>
+          <div class="activity-info">
+            <div class="activity-name">Sabah Koşusu</div>
+            <div class="activity-meta">07:15 · GPS Takip · Suunto Race</div>
+          </div>
+          <div class="activity-stats">
+            <div class="activity-cal" style="color:var(--apple-red)">342 kal</div>
+            <div class="activity-dur">38:22</div>
+          </div>
+        </div>
+        <div class="activity-item">
+          <div class="activity-icon-wrap" style="background:rgba(0,122,255,0.12)">🚴</div>
+          <div class="activity-info">
+            <div class="activity-name">Bisiklet Turu</div>
+            <div class="activity-meta">12:30 · Dış Mekan · Suunto Race</div>
+          </div>
+          <div class="activity-stats">
+            <div class="activity-cal" style="color:var(--apple-blue)">198 kal</div>
+            <div class="activity-dur">25:00</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUUNTO -->
+    <div id="tab-suunto" class="tab-content">
+      <div class="sync-row">
+        <span class="sync-text">⌚ Suunto Race bağlı</span>
+        <span class="sync-time">BT • Güçlü sinyal</span>
+      </div>
+      <div class="card">
+        <div class="card-accent" style="background:linear-gradient(90deg,var(--suunto-cyan),var(--apple-orange))"></div>
+        <div class="card-label">Bazal Metabolizma Hızı <span class="source-badge badge-suunto">SUUNTO RACE</span></div>
+        <div class="big-metric">
+          <div class="big-val" style="background:linear-gradient(135deg,var(--suunto-cyan),var(--apple-orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent" id="bmr-val">0</div>
+          <div class="big-unit">kcal / gün</div>
+          <div class="big-label">Bugün ölçülen BMH</div>
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex;gap:8px">
+          <div style="flex:1;text-align:center;padding:12px;background:rgba(255,255,255,0.04);border-radius:var(--radius-sm)">
+            <div style="font-size:18px;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--suunto-cyan)">22.4</div>
+            <div style="font-size:9px;color:var(--text-dim);font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin-top:4px">BMI</div>
+          </div>
+          <div style="flex:1;text-align:center;padding:12px;background:rgba(255,255,255,0.04);border-radius:var(--radius-sm)">
+            <div style="font-size:18px;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--apple-orange)">18.2%</div>
+            <div style="font-size:9px;color:var(--text-dim);font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin-top:4px">Yağ Oranı</div>
+          </div>
+          <div style="flex:1;text-align:center;padding:12px;background:rgba(255,255,255,0.04);border-radius:var(--radius-sm)">
+            <div style="font-size:18px;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--apple-green)">48</div>
+            <div style="font-size:9px;color:var(--text-dim);font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin-top:4px">VO₂Max</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-accent" style="background:linear-gradient(90deg,var(--apple-red),var(--apple-orange))"></div>
+        <div class="card-label">Günlük Kalori Özeti <span class="source-badge badge-combined">BUGÜN</span></div>
+        <div class="calorie-row">
+          <div class="calorie-left">
+            <div class="calorie-dot" style="background:var(--suunto-cyan)"></div>
+            <div>
+              <div class="calorie-name">Bazal Metabolizma</div>
+              <div class="calorie-desc">Dinlenme halindeki kalori yakımı</div>
+            </div>
+          </div>
+          <div class="calorie-val" style="color:var(--suunto-cyan)" id="daily-bmr">0</div>
+        </div>
+        <div class="calorie-row">
+          <div class="calorie-left">
+            <div class="calorie-dot" style="background:var(--apple-orange)"></div>
+            <div>
+              <div class="calorie-name">Aktif Kalori</div>
+              <div class="calorie-desc">Aktivite ve egzersiz kalori yakımı</div>
+            </div>
+          </div>
+          <div class="calorie-val" style="color:var(--apple-orange)" id="daily-active">0</div>
+        </div>
+        <div class="calorie-row" style="background:rgba(52,199,89,0.05);margin:-1px -20px;padding:14px 20px;border-radius:0 0 var(--radius-lg) var(--radius-lg)">
+          <div class="calorie-left">
+            <div class="calorie-dot" style="background:var(--apple-green);box-shadow:0 0 8px var(--apple-green)"></div>
+            <div>
+              <div class="calorie-name" style="font-weight:800">TOPLAM YAKIM</div>
+              <div class="calorie-desc">BMH + Aktif kalori</div>
+            </div>
+          </div>
+          <div class="calorie-val" style="color:var(--apple-green);font-size:24px" id="daily-total">0</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-accent" style="background:linear-gradient(90deg,var(--apple-red),#FF6B6B)"></div>
+        <div class="card-label">Nabız Bölgeleri <span class="source-badge badge-suunto">SUUNTO</span></div>
+        <div class="hr-zones">
+          <div class="hr-zone">
+            <span class="hz-label">Z1 Dinlen.</span>
+            <div class="hz-bar-wrap"><div class="hz-bar" style="width:20%;background:#4ECDC4"></div></div>
+            <span class="hz-val">14dk</span>
+          </div>
+          <div class="hr-zone">
+            <span class="hz-label">Z2 Hafif</span>
+            <div class="hz-bar-wrap"><div class="hz-bar" style="width:45%;background:#45B7D1"></div></div>
+            <span class="hz-val">31dk</span>
+          </div>
+          <div class="hr-zone">
+            <span class="hz-label">Z3 Aerobik</span>
+            <div class="hz-bar-wrap"><div class="hz-bar" style="width:60%;background:var(--apple-orange)"></div></div>
+            <span class="hz-val">22dk</span>
+          </div>
+          <div class="hr-zone">
+            <span class="hz-label">Z4 Eşik</span>
+            <div class="hz-bar-wrap"><div class="hz-bar" style="width:30%;background:#FF6B6B"></div></div>
+            <span class="hz-val">9dk</span>
+          </div>
+          <div class="hr-zone">
+            <span class="hz-label">Z5 Maks.</span>
+            <div class="hz-bar-wrap"><div class="hz-bar" style="width:10%;background:var(--apple-red)"></div></div>
+            <span class="hz-val">3dk</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HAFTALIK -->
+    <div id="tab-weekly" class="tab-content">
+      <div class="card">
+        <div class="card-accent" style="background:linear-gradient(90deg,var(--suunto-cyan),var(--apple-blue))"></div>
+        <div class="card-label">Haftalık Kalori Yakımı <span class="source-badge badge-combined">7 GÜN</span></div>
+        <div class="weekly-chart" id="weeklyChart"></div>
+        <div style="display:flex;gap:12px;justify-content:center;margin-top:4px">
+          <div style="display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text-dim)">
+            <div style="width:8px;height:8px;border-radius:2px;background:var(--suunto-cyan)"></div>BMH
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text-dim)">
+            <div style="width:8px;height:8px;border-radius:2px;background:var(--apple-orange)"></div>Aktif
+          </div>
+        </div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-cell">
+          <div class="stat-cell-glow" style="background:var(--suunto-cyan)"></div>
+          <span class="stat-icon">🏃</span>
+          <div class="stat-val" style="color:var(--suunto-cyan)">5</div>
+          <div class="stat-label">Antrenman</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-cell-glow" style="background:var(--apple-orange)"></div>
+          <span class="stat-icon">🔥</span>
+          <div class="stat-val" style="color:var(--apple-orange)">3,240</div>
+          <div class="stat-label">Aktif Kal.</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-cell-glow" style="background:var(--apple-green)"></div>
+          <span class="stat-icon">📍</span>
+          <div class="stat-val" style="color:var(--apple-green)">42.6</div>
+          <div class="stat-label">km Toplam</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-cell-glow" style="background:var(--apple-blue)"></div>
+          <span class="stat-icon">⏱</span>
+          <div class="stat-val" style="color:var(--apple-blue)">4:28</div>
+          <div class="stat-label">Saat Aktif</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-accent" style="background:linear-gradient(90deg,var(--apple-green),var(--suunto-cyan))"></div>
+        <div class="card-label">Haftalık Hedef İlerlemesi</div>
+        <div class="progress-item">
+          <div class="progress-header">
+            <span class="progress-label">🔥 Aktif Kalori</span>
+            <span class="progress-vals">3,240 / 3,500 kcal</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:93%;background:linear-gradient(90deg,var(--apple-orange),var(--apple-red))"></div>
+          </div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-header">
+            <span class="progress-label">🏃 Antrenman Günleri</span>
+            <span class="progress-vals">5 / 5 gün</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:100%;background:linear-gradient(90deg,var(--apple-green),#00D084)"></div>
+          </div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-header">
+            <span class="progress-label">👟 Haftalık Adım</span>
+            <span class="progress-vals">58,420 / 70,000</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:83%;background:linear-gradient(90deg,var(--suunto-cyan),var(--apple-blue))"></div>
+          </div>
+        </div>
+        <div class="progress-item" style="margin-bottom:0">
+          <div class="progress-header">
+            <span class="progress-label">📍 Mesafe</span>
+            <span class="progress-vals">42.6 / 50 km</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:85%;background:linear-gradient(90deg,#A855F7,#7C3AED)"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HEDEFLER -->
+    <div id="tab-goals" class="tab-content">
+      <div class="section-header">
+        <div class="section-title">Günlük Hedefler</div>
+      </div>
+      <div id="goals-list"></div>
+      <div style="height:8px"></div>
+      <div class="section-header">
+        <div class="section-title">Haftalık Hedefler</div>
+      </div>
+      <div id="weekly-goals-list"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="goalModal" onclick="closeModal(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modalTitle">Hedef Düzenle</div>
+    <div class="modal-input-group">
+      <label class="modal-label" id="modalLabel">Hedef Değer</label>
+      <input class="modal-input" type="number" id="modalInput" placeholder="0"/>
+    </div>
+    <button class="modal-save" onclick="saveGoal()">KAYDET ✓</button>
+  </div>
+</div>
+
+<script>
+const state = {
+  goals: {
+    move: { label: 'Hareket', unit: 'kcal', current: 342, target: 500, icon: '🔥', color: '#FF3B30', streak: 7 },
+    exercise: { label: 'Egzersiz', unit: 'dk', current: 25, target: 30, icon: '⚡', color: '#34C759', streak: 5 },
+    stand: { label: 'Ayakta Dur', unit: 'saat', current: 8, target: 12, icon: '🧍', color: '#007AFF', streak: 12 },
+    steps: { label: 'Adım', unit: 'adım', current: 9284, target: 10000, icon: '👟', color: '#00D4FF', streak: 3 },
+    calories: { label: 'Aktif Kalori', unit: 'kcal', current: 540, target: 600, icon: '🔥', color: '#FF9500', streak: 9 },
+  },
+  weeklyGoals: {
+    workouts: { label: 'Antrenman', unit: 'gün', current: 5, target: 5, icon: '🏋️', color: '#34C759', streak: 4 },
+    activeKcal: { label: 'Aktif Kalori', unit: 'kcal', current: 3240, target: 3500, icon: '⚡', color: '#FF9500', streak: 2 },
+    distance: { label: 'Mesafe', unit: 'km', current: 42.6, target: 50, icon: '📍', color: '#A855F7', streak: 1 },
+  },
+  activeGoal: null
+};
+
+let activeTab = 'overview';
+
+function init() {
+  updateClock();
+  setInterval(updateClock, 1000);
+  setTimeout(() => animateRings(), 300);
+  buildWeeklyChart();
+  buildGoals();
+  buildWeeklyGoals();
+}
+
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('statusTime').textContent = `${h}:${m}`;
+  const months = ['OCA','ŞUB','MAR','NİS','MAY','HAZ','TEM','AĞU','EYL','EKİ','KAS','ARA'];
+  document.getElementById('headerDate').textContent = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  btn.classList.add('active');
+  activeTab = tab;
+  if (tab === 'overview') setTimeout(() => animateRings(), 100);
+}
+
+function animateRings() {
+  const circumference = 201;
+  const rings = [
+    { id: 'ring-move', pct: 'pct-move', val: 'val-move', goalDisp: 'goal-move-disp', key: 'move' },
+    { id: 'ring-exercise', pct: 'pct-exercise', val: 'val-exercise', goalDisp: 'goal-exercise-disp', key: 'exercise' },
+    { id: 'ring-stand', pct: 'pct-stand', val: 'val-stand', goalDisp: 'goal-stand-disp', key: 'stand' },
+  ];
+  rings.forEach(r => {
+    const g = state.goals[r.key];
+    const pct = Math.min(g.current / g.target, 1);
+    const offset = circumference - (circumference * pct);
+    const el = document.getElementById(r.id);
+    if (el) {
+      el.style.strokeDashoffset = offset;
+      document.getElementById(r.pct).textContent = Math.round(pct * 100) + '%';
+      document.getElementById(r.val).textContent = g.current;
+      document.getElementById(r.goalDisp).textContent = g.target;
+    }
+  });
+}
+
+function buildWeeklyChart() {
+  const days = ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+  const bmrData = [1820,1850,1830,1860,1845,1840,1847];
+  const activeData = [420,680,380,750,520,480,540];
+  const maxVal = Math.max(...bmrData.map((b,i) => b + activeData[i]));
+  const today = 6;
+  const chart = document.getElementById('weeklyChart');
+  chart.innerHTML = '';
+  days.forEach((day, i) => {
+    const total = bmrData[i] + activeData[i];
+    const bmrH = (bmrData[i] / maxVal) * 100;
+    const activeH = (activeData[i] / maxVal) * 100;
+    chart.innerHTML += `
+      <div class="day-bar-wrap">
+        <div class="day-bar-track" style="height:${bmrH + activeH}%;">
+          <div class="day-bar-fill" style="height:${activeH / (bmrH + activeH) * 100}%;background:var(--apple-orange);opacity:${i===today?1:0.7}"></div>
+          <div class="day-bar-fill" style="height:${bmrH / (bmrH + activeH) * 100}%;background:var(--suunto-cyan);opacity:${i===today?1:0.5}"></div>
+        </div>
+        <span class="day-label ${i===today ? 'today' : ''}">${day}</span>
+      </div>`;
+  });
+}
+
+function buildGoals() {
+  const list = document.getElementById('goals-list');
+  list.innerHTML = '';
+  Object.entries(state.goals).forEach(([key, g]) => {
+    const pct = Math.min(g.current / g.target, 1);
+    const offset = 163 - (163 * pct);
+    const done = pct >= 1;
+    list.innerHTML += `
+      <div class="goal-card">
+        <div class="goal-ring-mini">
+          <svg viewBox="0 0 60 60" width="60" height="60" style="transform:rotate(-90deg)">
+            <circle cx="30" cy="30" r="26" fill="none" stroke="${g.color}" stroke-width="6" opacity="0.15"/>
+            <circle cx="30" cy="30" r="26" fill="none" stroke="${g.color}" stroke-width="6"
+              stroke-linecap="round" stroke-dasharray="163" stroke-dashoffset="${offset}"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:${done?'20px':'13px'};font-weight:800;color:${g.color};font-family:'JetBrains Mono',monospace">
+            ${done ? '✓' : Math.round(pct * 100) + '%'}
+          </div>
+        </div>
+        <div class="goal-info">
+          <div class="goal-name">${g.icon} ${g.label}</div>
+          <div class="goal-progress-text">${g.current} / ${g.target} ${g.unit}</div>
+          <div class="goal-streak">🔥 ${g.streak} gün seri</div>
+        </div>
+        <div class="goal-edit-btn" onclick="openModal('${key}','goals')">✎</div>
+      </div>`;
+  });
+}
+
+function buildWeeklyGoals() {
+  const list = document.getElementById('weekly-goals-list');
+  list.innerHTML = '';
+  Object.entries(state.weeklyGoals).forEach(([key, g]) => {
+    const pct = Math.min(g.current / g.target, 1);
+    const offset = 163 - (163 * pct);
+    const done = pct >= 1;
+    list.innerHTML += `
+      <div class="goal-card">
+        <div class="goal-ring-mini">
+          <svg viewBox="0 0 60 60" width="60" height="60" style="transform:rotate(-90deg)">
+            <circle cx="30" cy="30" r="26" fill="none" stroke="${g.color}" stroke-width="6" opacity="0.15"/>
+            <circle cx="30" cy="30" r="26" fill="none" stroke="${g.color}" stroke-width="6"
+              stroke-linecap="round" stroke-dasharray="163" stroke-dashoffset="${offset}"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:${done?'20px':'13px'};font-weight:800;color:${g.color};font-family:'JetBrains Mono',monospace">
+            ${done ? '✓' : Math.round(pct * 100) + '%'}
+          </div>
+        </div>
+        <div class="goal-info">
+          <div class="goal-name">${g.icon} ${g.label}</div>
+          <div class="goal-progress-text">${g.current} / ${g.target} ${g.unit}</div>
+          <div class="goal-streak">🔥 ${g.streak} hafta seri</div>
+        </div>
+        <div class="goal-edit-btn" onclick="openModal('${key}','weeklyGoals')">✎</div>
+      </div>`;
+  });
+}
+
+let editingKey = null;
+let editingGroup = null;
+
+function openModal(key, group) {
+  editingKey = key;
+  editingGroup = group;
+  const g = state[group][key];
+  document.getElementById('modalTitle').textContent = g.label + ' Hedefini Düzenle';
+  document.getElementById('modalLabel').textContent = `Hedef (${g.unit})`;
+  document.getElementById('modalInput').value = g.target;
+  document.getElementById('goalModal').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('goalModal')) {
+    document.getElementById('goalModal').classList.remove('open');
+  }
+}
+
+function saveGoal() {
+  const val = parseFloat(document.getElementById('modalInput').value);
+  if (!isNaN(val) && val > 0) {
+    state[editingGroup][editingKey].target = val;
+    buildGoals();
+    buildWeeklyGoals();
+    if (activeTab === 'overview') animateRings();
+    document.getElementById('goalModal').classList.remove('open');
+  }
+}
+
+function animateNumber(id, end, duration = 1200, decimals = 0) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const startTime = performance.now();
+  const step = (now) => {
+    const progress = Math.min((now - startTime) / duration, 1);
+    const ease = 1 - Math.pow(1 - progress, 3);
+    const val = end * ease;
+    el.textContent = decimals > 0 ? val.toFixed(decimals) : Math.round(val).toLocaleString('tr-TR');
+    if (progress < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  init();
+  setTimeout(() => {
+    animateNumber('stat-steps', 9284);
+    animateNumber('stat-total-cal', 2847);
+    animateNumber('bmr-val', 1847);
+    animateNumber('daily-bmr', 1847);
+    animateNumber('daily-active', 540);
+    animateNumber('daily-total', 2387);
+  }, 400);
+});
+</script>
+</body>
+</html>
